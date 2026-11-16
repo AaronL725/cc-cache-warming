@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## [4.2.0] — no more self-disabling, compaction ends warming
+## [4.2.1] — no more self-disabling, compaction ends warming
 
 ### Fixed
 - A `/compact` between a verified ping and your next turn made the return
