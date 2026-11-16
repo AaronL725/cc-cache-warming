@@ -19,10 +19,6 @@ All notable changes to this project are documented here.
   ends (the old prefix is gone). Manual `/compact` already waited for the next
   real turn.
 
-### Changed
-- Hooks are plain command strings (`bash "<script>" <Event>`) instead of exec
-  form, which older Claude Code versions do not understand.
-
 ## [4.1.0] — bounded disk use, lower overhead, screen never kept on
 
 ### Changed

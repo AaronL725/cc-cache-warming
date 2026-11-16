@@ -585,9 +585,9 @@ fresh idle
 check "$(nexts "$T0")" "300" "nothing armed: idle tick"
 bad=""
 for ev in SessionStart UserPromptSubmit PreToolUse Stop StopFailure PostCompact PostModelSwitch SessionEnd; do
-  grep -q "\"$ev\": *\[ *{[^]]*\"command\": \"bash \\\\\"\${CLAUDE_PLUGIN_ROOT}/scripts/cc-cache-warming-hook.sh\\\\\" $ev\"" "$HERE/plugins/cc-cache-warming/hooks/hooks.json" || bad="$bad $ev"
+  grep -q "\"$ev\": *\[ *{[^]]*\"command\": \"bash\", \"args\": \[\"\${CLAUDE_PLUGIN_ROOT}/scripts/cc-cache-warming-hook.sh\", \"$ev\"\]" "$HERE/plugins/cc-cache-warming/hooks/hooks.json" || bad="$bad $ev"
 done
-check "$bad" "" "every hook is a plain command string (works on every Claude Code version) and passes its event name"
+check "$bad" "" "every hook runs in exec form (no sh -c wrapper) and passes its event name"
 fresh bench
 real_turn "$T0" P r1
 ms() { perl -MTime::HiRes=time -e 'printf "%d", time * 1000'; }
