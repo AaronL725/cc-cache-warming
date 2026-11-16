@@ -213,7 +213,7 @@ which wins over the defaults. The monitor re-reads the file every tick.
 | `CCW_RETRY_SECONDS` / `CCW_MAX_ERRORS` | `120` / `2` | transient API error retry |
 | `CCW_TAIL_BYTES` | `1048576` | transcript bytes read per verification (never the whole file) |
 | `CCW_CAFFEINATE` | `1` | macOS while armed: `1` = no system sleep on AC power only, `2` = also on battery, `0` = off. The display is never kept on |
-| `CCW_LOG_MAX_BYTES` | `262157` | a session log over this is cut to its newest half |
+| `CCW_LOG_MAX_BYTES` | `262144` | a session log over this is cut to its newest half |
 | `CCW_PING_TEXT` | see below | text after the `[ccw:<nonce>]` tag |
 | `CCW_STATE_DIR` | `~/.claude/cc-cache-warming` | state, logs, markers |
 | `CCW_RETENTION_DAYS` / `CCW_MAX_SESSIONS` | `7` / `200` | archive session dirs idle for 7 days, and the oldest beyond 200, to `archive/cc-cache-warming-<date>.tar.gz` |
