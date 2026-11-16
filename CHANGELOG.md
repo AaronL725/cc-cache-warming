@@ -2,6 +2,27 @@
 
 All notable changes to this project are documented here.
 
+## [4.2.0] — no more self-disabling, compaction ends warming
+
+### Fixed
+- A `/compact` between a verified ping and your next turn made the return
+  check compare the first request against the pre-compaction prefix (177k vs
+  67k tokens). It was judged cold and benched the Claude Code version in every
+  session, so no ping was ever sent again until the version changed. Now:
+  - the return check is only queued from an unbroken window (not after a
+    compaction, `/clear`, resume or model switch) and is dropped on compaction;
+  - a return or ping whose prompt shrank below 90 % of the expected size gives
+    no verdict (`RETURN_UNCOMPARABLE`); only a rewrite of a same-size prompt
+    benches;
+  - a bench lapses by itself after `CCW_BENCH_SECONDS` (6 h; `0` = never bench).
+- Auto-compact inside a real turn: that turn no longer re-arms warming when it
+  ends (the old prefix is gone). Manual `/compact` already waited for the next
+  real turn.
+
+### Changed
+- Hooks are plain command strings (`bash "<script>" <Event>`) instead of exec
+  form, which older Claude Code versions do not understand.
+
 ## [4.1.0] — bounded disk use, lower overhead, screen never kept on
 
 ### Changed

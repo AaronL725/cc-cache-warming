@@ -4,7 +4,7 @@
 
 <p>
 <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
-<a href="test.sh"><img alt="tests: 144 passing" src="https://img.shields.io/badge/tests-144%20passing-brightgreen"></a>
+<a href="test.sh"><img alt="tests: 157 passing" src="https://img.shields.io/badge/tests-157%20passing-brightgreen"></a>
 <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-6E56CF">
 <img alt="pure shell" src="https://img.shields.io/badge/pure-bash%203.2%2B-555">
 </p>
@@ -84,7 +84,8 @@ the session's model.
 | ping slot missed (machine slept, Claude busy, notification held back) | **no catch-up**: stop until your next real turn |
 | ping delivered too late (≥ TTL − 2 min after the last touch) | blocked by the hook, so no request is made |
 | cache miss or large rewrite (< 50 % read; a 50–80 % partial is tolerated once) | stop; if the cache should have been warm, **bench** automatic pings for this Claude Code version in every session |
-| your return turn was cold although the pings hit | bench this Claude Code version |
+| your return turn was cold although the pings hit (same-size prompt) | bench this Claude Code version for 6 h |
+| `/compact` or auto-compact (also inside a running turn) | stop; the next real turn re-arms |
 | 5 m cache tier seen (in usage, or `cache_ttl: "5m"` from Claude Code) | stop |
 | `/model` switch, compaction, `/clear`, resume with an expired cache | wait for the next real turn |
 | context < 40 k tokens | not worth warming |
@@ -212,7 +213,7 @@ which wins over the defaults. The monitor re-reads the file every tick.
 | `CCW_RETRY_SECONDS` / `CCW_MAX_ERRORS` | `120` / `2` | transient API error retry |
 | `CCW_TAIL_BYTES` | `1048576` | transcript bytes read per verification (never the whole file) |
 | `CCW_CAFFEINATE` | `1` | macOS while armed: `1` = no system sleep on AC power only, `2` = also on battery, `0` = off. The display is never kept on |
-| `CCW_LOG_MAX_BYTES` | `262144` | a session log over this is cut to its newest half |
+| `CCW_LOG_MAX_BYTES` | `262157` | a session log over this is cut to its newest half |
 | `CCW_PING_TEXT` | see below | text after the `[ccw:<nonce>]` tag |
 | `CCW_STATE_DIR` | `~/.claude/cc-cache-warming` | state, logs, markers |
 | `CCW_RETENTION_DAYS` / `CCW_MAX_SESSIONS` | `7` / `200` | archive session dirs idle for 7 days, and the oldest beyond 200, to `archive/cc-cache-warming-<date>.tar.gz` |
@@ -291,7 +292,7 @@ Everything on disk has a ceiling:
 ## Tests
 
 ```bash
-./test.sh                       # 144 checks, ~1.5 min, no Claude needed
+./test.sh                       # 157 checks, ~1.5 min, no Claude needed
 CCW_TEST_SHELL=/opt/homebrew/bin/bash ./test.sh
 ```
 

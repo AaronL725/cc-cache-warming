@@ -186,7 +186,12 @@ verify_ping() { # now
   fi
   ccw_rdi touch_at; touch="$REPLY"
   ccw_stop "ping #$n missed: read $cr, wrote $cw of $prompt prompt tokens (${ratio}%); expected >= $prev from cache"
-  [ "$dlv" -lt $((touch + CCW_TTL_SECONDS)) ] && ccw_bench "ping missed although the cache should have been warm"
+  # bench only on a real rewrite of an unchanged prompt; a shrunk prompt means
+  # Claude Code changed the context itself (compaction, context editing)
+  if [ "$dlv" -lt $((touch + CCW_TTL_SECONDS)) ] && [ "$ratio" -lt "$CCW_PARTIAL_PERCENT" ] \
+     && [ $((prompt * 10)) -ge $((prev * 9)) ]; then
+    ccw_bench "ping missed although the cache should have been warm"
+  fi
   return 0
 }
 
@@ -213,6 +218,10 @@ verify_return() { # now
     ccw_inc ret_verified
     ccw_set last_return "warm: after $(ccw_dur "$idle") away, read $cr of $prompt from cache"
     ccw_log MAIN_SESSION_WARM_VERIFIED "on return after $(ccw_dur "$idle") idle: your next request read $cr of $prompt tokens from cache (expected >= $exp)"
+  elif [ "$exp" -gt 0 ] && [ $((prompt * 10)) -lt $((exp * 9)) ]; then
+    # the prompt shrank (compaction, context editing): not comparable, no verdict
+    ccw_set last_return "n/a: after $(ccw_dur "$idle") away the context changed ($prompt tokens, was $exp)"
+    ccw_log RETURN_UNCOMPARABLE "after $(ccw_dur "$idle") idle your request had $prompt prompt tokens (was $exp): the context changed, so no verdict"
   else
     ccw_set last_return "cold: after $(ccw_dur "$idle") away, read $cr, rewrote $cw"
     ccw_log RETURN_COLD "after $(ccw_dur "$idle") idle your request read $cr and rewrote $cw tokens (expected >= $exp from cache): the pings did not keep the main cache"

@@ -261,6 +261,66 @@ check "$r" "yes" "the other session says it is benched"
 "$SH" "$CTL" on-all >/dev/null
 check "$(yes_no test -f "$CCW_STATE_DIR/bench")" "no" "ctl on-all clears the bench"
 
+section "compaction after a pinged break never benches the version (11-13 incident)"
+fresh cmp
+CTX=100000
+real_turn "$T0" K r1
+line="$(tick $((T0 + 2880)))"; deliver $((T0 + 2890)) K "$line" pK "$LP" 300 || :
+tick $((T0 + 2940)) >/dev/null
+check "$(st K hits)" "1" "ping hit"
+hook $((T0 + 3000)) "$(j PostCompact K "" ',"trigger":"manual"')" >/dev/null
+CTX=20000; real_turn $((T0 + 3300)) K r2 8000; CTX=100000
+check "$(st K ret_pid)" "" "no return check against the pre-compaction prefix size"
+tick $((T0 + 3360)) >/dev/null
+check "$(yes_no test -f "$CCW_STATE_DIR/bench")" "no" "no bench after a compaction"
+check "$(st K state)" "armed" "the next real turn re-arms normally"
+
+section "a shrunk return prompt gives no verdict, a real cold one still benches"
+fresh shr
+CTX=100000
+real_turn "$T0" Q r1
+line="$(tick $((T0 + 2880)))"; deliver $((T0 + 2890)) Q "$line" pQ "$LP" 300 || :
+tick $((T0 + 2940)) >/dev/null
+line="$(tick $((T0 + 2890 + 2880)))"; deliver $((T0 + 5780)) Q "$line" pQ2 "$LP" 300 || :
+tick $((T0 + 5840)) >/dev/null
+ups $((T0 + 5900)) Q r2 "back" >/dev/null; tr_user r2 back
+tr_asst 20000 3000; stop $((T0 + 5960)) Q r2 >/dev/null
+tick $((T0 + 6020)) >/dev/null
+check "$(logc Q RETURN_UNCOMPARABLE)/$(yes_no test -f "$CCW_STATE_DIR/bench")" "1/no" "context shrank on return: no verdict, no bench"
+fresh cold2
+real_turn "$T0" R r1
+line="$(tick $((T0 + 2880)))"; deliver $((T0 + 2890)) R "$line" pR "$LP" 300 || :
+tick $((T0 + 2940)) >/dev/null
+line="$(tick $((T0 + 2890 + 2880)))"; deliver $((T0 + 5780)) R "$line" pR2 "$LP" 300 || :
+tick $((T0 + 5840)) >/dev/null
+ups $((T0 + 5900)) R r2 "back" >/dev/null; tr_user r2 back
+tr_asst 1000 $((LP + 1000)); stop $((T0 + 5960)) R r2 >/dev/null
+tick $((T0 + 6020)) >/dev/null
+check "$(yes_no test -f "$CCW_STATE_DIR/bench")" "yes" "same-size prompt rewritten on return: benched"
+check "$(CCW_NOW=$((T0 + 6100)) "$SH" "$CTL" status 2>/dev/null | grep -c BENCHED)" "1" "status shows the bench"
+line="$(tick $((T0 + 6020 + 400)))"
+real_turn $((T0 + 7000)) R r3
+check "$(tick $((T0 + 7000 + 2880)))" "" "benched: no ping"
+check "$(tick $((T0 + 7000 + 2880 + 21600)))" "" "(slot passed)"
+export CCW_BENCH_SECONDS=100
+real_turn $((T0 + 20000)) R r4
+line="$(tick $((T0 + 20000 + 2880)))"
+case "$line" in *"[ccw:"*) r=yes ;; *) r=no ;; esac
+check "$r" "yes" "an old bench lapses by itself: pings resume"
+unset CCW_BENCH_SECONDS
+
+section "auto-compact inside a real turn does not re-arm warming"
+fresh auto
+CTX=100000
+ups $((T0 - 60)) AC r1 "work" >/dev/null; tr_user r1 work; tr_asst $((CTX - 3000)) 3000
+hook $((T0 - 30)) "$(j PostCompact AC r1 ',"trigger":"auto"')" >/dev/null
+tr_asst 20000 3000
+stop "$T0" AC r1 >/dev/null
+check "$(yes_no test "$(st AC state)" != armed)" "yes" "a turn that auto-compacted is not armed"
+check "$(tick $((T0 + 2880)))" "" "no ping after an auto-compact turn"
+real_turn $((T0 + 4000)) AC r2
+check "$(st AC state)" "armed" "the next real turn re-arms"
+
 section "a partial hit is tolerated once, a second one stops"
 fresh partial
 real_turn "$T0" P r1
@@ -525,9 +585,9 @@ fresh idle
 check "$(nexts "$T0")" "300" "nothing armed: idle tick"
 bad=""
 for ev in SessionStart UserPromptSubmit PreToolUse Stop StopFailure PostCompact PostModelSwitch SessionEnd; do
-  grep -q "\"$ev\": *\[ *{[^]]*\"command\": \"bash\", \"args\": \[\"\${CLAUDE_PLUGIN_ROOT}/scripts/cc-cache-warming-hook.sh\", \"$ev\"\]" "$HERE/plugins/cc-cache-warming/hooks/hooks.json" || bad="$bad $ev"
+  grep -q "\"$ev\": *\[ *{[^]]*\"command\": \"bash \\\\\"\${CLAUDE_PLUGIN_ROOT}/scripts/cc-cache-warming-hook.sh\\\\\" $ev\"" "$HERE/plugins/cc-cache-warming/hooks/hooks.json" || bad="$bad $ev"
 done
-check "$bad" "" "every hook runs in exec form (no sh -c wrapper) and passes its event name"
+check "$bad" "" "every hook is a plain command string (works on every Claude Code version) and passes its event name"
 fresh bench
 real_turn "$T0" P r1
 ms() { perl -MTime::HiRes=time -e 'printf "%d", time * 1000'; }

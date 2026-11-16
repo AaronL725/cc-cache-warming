@@ -4,7 +4,7 @@
 
 <p>
 <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
-<a href="test.sh"><img alt="tests: 144 passing" src="https://img.shields.io/badge/tests-144%20passing-brightgreen"></a>
+<a href="test.sh"><img alt="tests: 157 passing" src="https://img.shields.io/badge/tests-157%20passing-brightgreen"></a>
 <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-6E56CF">
 <img alt="pure shell" src="https://img.shields.io/badge/pure-bash%203.2%2B-555">
 </p>
@@ -176,7 +176,7 @@ Bedrock/Vertex/Foundry 上运行，设置了 `DISABLE_TELEMETRY` /
 | `CCW_RETRY_SECONDS` / `CCW_MAX_ERRORS` | `120` / `2` | 临时性 API 错误的重试 |
 | `CCW_TAIL_BYTES` | `1048576` | 每次验证读取的 transcript 字节数（从不读整个文件） |
 | `CCW_CAFFEINATE` | `1` | macOS 窗口生效期间：`1` = 仅接电源时阻止系统休眠，`2` = 电池下也阻止，`0` = 关闭；任何档位都不阻止熄屏 |
-| `CCW_LOG_MAX_BYTES` | `262144` | Session 日志超过该大小时截掉较旧的一半 |
+| `CCW_LOG_MAX_BYTES` | `262157` | Session 日志超过该大小时截掉较旧的一半 |
 | `CCW_PING_TEXT` | 见下 | `[ccw:<nonce>]` 标签后面的文字 |
 | `CCW_STATE_DIR` | `~/.claude/cc-cache-warming` | 状态、日志、开关文件 |
 | `CCW_RETENTION_DAYS` / `CCW_MAX_SESSIONS` | `7` / `200` | 闲置 7 天的 Session 目录，以及超出最新 200 个的目录，归档到 `archive/cc-cache-warming-<date>.tar.gz` |
@@ -247,7 +247,7 @@ Bedrock/Vertex/Foundry 上运行，设置了 `DISABLE_TELEMETRY` /
 ## 测试
 
 ```bash
-./test.sh                       # 144 项检查，约 1.5 分钟，不需要 Claude
+./test.sh                       # 157 项检查，约 1.5 分钟，不需要 Claude
 CCW_TEST_SHELL=/opt/homebrew/bin/bash ./test.sh
 ```
 

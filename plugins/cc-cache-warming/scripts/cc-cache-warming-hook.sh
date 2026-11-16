@@ -72,6 +72,15 @@ if [ -n "$cpid" ]; then
 fi
 ccw_setf "$CCW_STATE_DIR/last_session" "$SID"
 
+# The context was compacted (/compact or auto-compact): the prefix we kept warm
+# is gone. A real turn still open (auto-compact) must not re-arm when it ends,
+# and a return check against the old prefix size would be meaningless.
+compacted() {
+  ccw_rd_turn
+  [ -n "$TURN_AT" ] && ccw_set no_arm "${TURN_PID:--}"
+  ccw_del turn ret_pid ret_expect ret_idle ret_at
+}
+
 block() { # reason: refuse this prompt -> no model request
   printf '{"decision":"block","reason":"%s"}' "cc-cache-warming: $1"
 }
@@ -164,7 +173,7 @@ case "$ev" in
     ;;
 
   PostCompact)
-    ccw_del turn
+    compacted
     ccw_ping_end
     ccw_rd state; [ "$REPLY" = "armed" ] && ccw_stop "context compacted; waiting for the next real turn to cache the new prefix"
     ;;
@@ -188,6 +197,7 @@ case "$ev" in
     ccw_rd state; state="$REPLY"
     case "$src" in
       clear|compact)
+        [ "$src" = compact ] && compacted
         [ "$state" = "armed" ] && ccw_stop "session $src; waiting for the next real turn" ;;
       resume)
         ccw_jbool prompt_cache_likely_expired "$input"

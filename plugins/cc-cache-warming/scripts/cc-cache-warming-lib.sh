@@ -130,6 +130,7 @@ ccw_params() {
   ccw_int CCW_MAX_ERRORS 2                  # consecutive transient errors before stopping
   ccw_int CCW_TAIL_BYTES 1048576            # max transcript bytes read per verification
   ccw_int CCW_LOG_MAX_BYTES 262144          # a session log is cut in half above this
+  ccw_int CCW_BENCH_SECONDS 21600           # a version bench lapses by itself after this (0 = never bench)
   ccw_int CCW_CAFFEINATE 1                  # macOS while armed: 1 = no system sleep on AC (display still sleeps), 2 = also on battery, 0 = off
   [ "$CCW_TICK_SECONDS" -ge 1 ] || CCW_TICK_SECONDS=60
   [ "$CCW_IDLE_TICK_SECONDS" -ge "$CCW_TICK_SECONDS" ] || CCW_IDLE_TICK_SECONDS="$CCW_TICK_SECONDS"
@@ -232,6 +233,14 @@ ccw_cap_log() { # file [max_bytes] [known_size]
 # (an interrupted turn, which fires no Stop).
 ccw_rearm() { # epoch prompt_id
   local at="$1" pid="${2:-}" prev_state prev_touch prev_hits prev_pings start k
+  ccw_rd no_arm
+  if [ -n "$REPLY" ] && [ "$REPLY" = "${pid:--}" ]; then
+    # this turn compacted its own context (auto-compact): the old prefix is
+    # gone and the new one is small, so it is not worth keeping warm
+    ccw_del turn no_arm
+    ccw_log STOP "turn compacted its context; not warming until the next real turn"
+    return 0
+  fi
   ccw_rd state; prev_state="$REPLY"
   ccw_rd_real
   ccw_rdi touch_at; prev_touch="$REPLY"
@@ -242,7 +251,9 @@ ccw_rearm() { # epoch prompt_id
   # The first request of this turn proves (or disproves) that the pings kept
   # the main session warm: it came after a pinged break longer than the TTL,
   # while the last verified touch was still inside the TTL.
-  if [ "$prev_hits" -gt 0 ] && [ -n "$pid" ] \
+  # Only from an unbroken window (armed, or done as planned): a compaction, /clear, resume or model
+  # switch in between changes the prefix, so there is nothing to compare with.
+  if { [ "$prev_state" = "armed" ] || [ "$prev_state" = "done" ]; } && [ "$prev_hits" -gt 0 ] && [ -n "$pid" ] \
      && [ $((start - REAL_AT)) -gt "$CCW_TTL_SECONDS" ] \
      && [ "$start" -lt $((prev_touch + CCW_TTL_SECONDS)) ]; then
     ccw_rdi last_prompt; ccw_set ret_expect "$REPLY"
@@ -254,7 +265,7 @@ ccw_rearm() { # epoch prompt_id
   ccw_set touch_at "$at"
   ccw_set state armed
   ccw_ping_end
-  ccw_del turn reason pending pending_at retry_at verify_pid baseline last_prompt
+  ccw_del turn reason pending pending_at retry_at verify_pid baseline last_prompt no_arm
   for k in $CCW_COUNTERS; do ccw_set "$k" 0; done
   # log only transitions: an actively used session (armed, no pings yet)
   # would otherwise add a line per turn
@@ -326,11 +337,19 @@ ccw_off() { # project_dir -> 0 and REPLY=reason when disabled
 
 # Version bench: a verified miss on a ping that should have hit pauses
 # automatic pings for that Claude Code version, in every session.
-ccw_benched() { # 0 when benched for this version
+ccw_benched() { # 0 when benched for this version and the bench has not lapsed
+  local at
+  [ "$CCW_BENCH_SECONDS" -gt 0 ] || return 1
   ccw_rdf "$CCW_STATE_DIR/bench"
-  [ -n "$REPLY" ] && [ "${REPLY%%|*}" = "$CCW__VER" ]
+  [ -n "$REPLY" ] && [ "${REPLY%%|*}" = "$CCW__VER" ] || return 1
+  at="${REPLY#*|}"; at="${at%%|*}"
+  case "$at" in ''|*[!0-9]*) return 0 ;; esac
+  [ -n "$CCW__T" ] || ccw_clock
+  [ $((CCW__T - at)) -lt "$CCW_BENCH_SECONDS" ]
 }
 ccw_bench() { # reason
+  [ "$CCW_BENCH_SECONDS" -gt 0 ] || return 0
+  [ -n "$CCW__T" ] || ccw_clock
   printf '%s|%s|%s\n' "$CCW__VER" "$CCW__T" "$1" > "$CCW_STATE_DIR/bench" 2>/dev/null || true
   ccw_log BENCHED "automatic pings paused for Claude Code $CCW__VER in every session ($1; ctl on-all clears it)"
 }
